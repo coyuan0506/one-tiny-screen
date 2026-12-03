@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Blooming Subway · 花海地铁</title>
+<style>
+:root{color-scheme:dark;--bg:#000;--ink:#e9eef0;--dim:#8a9296;--line:#26292b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"PingFang SC",sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding-block:20px 28px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:14px}
+h1{font-size:22px;font-weight:600;letter-spacing:-.01em;margin:0}
+.lede{color:var(--dim);margin:0}
+.stage{position:relative;width:min(100%,640px);aspect-ratio:1;margin:0 auto;border-radius:18px;overflow:hidden;background:#0b100f;border:1px solid var(--line)}
+.sub{position:absolute;inset:0;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.sub *{-webkit-user-drag:none;user-select:none}
+.sub img,.sub video,.sub canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.sub video{opacity:0;transition:opacity .12s linear}.sub video.on{opacity:1}#subLoop{transition:opacity .3s ease}
+.sub canvas{pointer-events:none}
+.doorway{position:absolute;overflow:hidden}
+.door{position:absolute;inset:0;background:url(media/door.png) no-repeat center/100% 100%;transition:transform 1s cubic-bezier(.55,0,.25,1)}
+.door.l{clip-path:inset(0 50% 0 0)}.door.r{clip-path:inset(0 0 0 50%)}
+.sub.open .door.l{transform:translateX(-50%)}.sub.open .door.r{transform:translateX(50%)}
+.tip{position:absolute;left:50%;top:78%;transform:translateX(-50%);padding:6px 14px;border-radius:999px;background:rgba(10,20,18,.55);color:#e9f5f1;font-size:14px;letter-spacing:.04em;pointer-events:none;white-space:nowrap;animation:tip 1.8s ease-in-out infinite}
+.sub.open .tip{opacity:0;animation:none;transition:opacity .3s}
+@keyframes tip{50%{opacity:.45}}
+@media (prefers-reduced-motion: reduce){.door{transition-duration:.01s}.tip{animation:none}}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.chip{font:inherit;font-size:14px;color:var(--ink);background:#111;border:1px solid var(--line);border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer}
+.hint,.credit{color:var(--dim);font-size:14px;text-align:center;margin:0}
+.credit{font-size:13px}
+.credit a{color:inherit}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Blooming Subway · 花海地铁</h1>
+  <p class="lede">一节熄了灯的空车厢。点一下车门：门滑开，灯慢慢亮起，水从前面流进来，座位上的花草一排排长出来，列车开起来。之后点水面会荡开涟漪。<br>Tap the doors — the lights come on, water flows in, flowers grow, and the train starts moving. Tap the water for ripples.</p>
+  <div class="stage">
+    <div class="sub" id="sub">
+      <img id="subDark" alt="" src="media/dark.jpg" draggable="false">
+      <video id="subIntro" muted playsinline preload="auto"><source src="media/intro.webm" type="video/webm"><source src="media/intro.mp4" type="video/mp4"></video>
+      <video id="subLoop" muted playsinline loop preload="auto"><source src="media/loop.webm" type="video/webm"><source src="media/loop.mp4" type="video/mp4"></video>
+      <canvas id="subFx" width="720" height="720"></canvas>
+      <div class="doorway" id="doorway"><div class="door l"></div><div class="door r"></div></div>
+      <div class="tip">点一下车门 · Tap the doors</div>
+    </div>
+  </div>
+  <div class="row"><button class="chip" id="again" type="button">关门，再来一次 · Close the doors</button></div>
+  <p class="credit">Made by <a href="https://github.com/coyuan0506">@coyuan0506</a> · 画面用 Blender 渲染，原本跑在一块 4 寸 ESP32 屏上</p>
+</div>
+<script>
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SUB=(()=>{const box=document.getElementById('sub'),intro=document.getElementById('subIntro'),loop=document.getElementById('subLoop'),
+  fx=document.getElementById('subFx'),g=fx.getContext('2d'),dw=document.getElementById('doorway');
+  const DOOR={l:2.986,t:2.778,w:94.028,h:94.444};   // door opening in the render, in %
+  Object.assign(dw.style,{left:DOOR.l+'%',top:DOOR.t+'%',width:DOOR.w+'%',height:DOOR.h+'%'});
+  let state='closed',rip=[];
+  function reset(){state='closed';box.classList.remove('open');intro.pause();loop.pause();intro.classList.remove('on');loop.classList.remove('on');try{intro.currentTime=0;loop.currentTime=0}catch(e){}rip=[]}
+  function openDoor(){if(state!=='closed')return;state='opening';box.classList.add('open');
+    const go=()=>{if(state!=='opening')return;state='intro';intro.currentTime=0;const p=intro.play();intro.classList.add('on');if(p&&p.catch)p.catch(()=>{})};
+    setTimeout(go,reduce?0:1050);}
+  intro.addEventListener('ended',()=>{loop.currentTime=0;const p=loop.play();if(p&&p.catch)p.catch(()=>{});
+    const show=()=>{loop.classList.add('on');setTimeout(()=>intro.classList.remove('on'),400);state='running'};
+    if(loop.readyState>=3)show();else loop.addEventListener('playing',show,{once:true})});
+  function inWater(x,y){if(y<.6||y>.9)return false;const half=.1+(y-.6)*.95;return Math.abs(x-.5)<half}
+  box.addEventListener('pointerdown',e=>{const b=box.getBoundingClientRect(),x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height;
+    if(state==='closed'){openDoor();return}
+    if(state!=='running')return;
+    if(inWater(x,y))rip.push({x,y,t:0})});
+  function tick(dt){g.clearRect(0,0,720,720);
+    for(let i=rip.length-1;i>=0;i--){const r=rip[i];r.t+=dt/60;if(r.t>2.2){rip.splice(i,1);continue}
+      const k=.35+(r.y-.6)*2.2;
+      if(r.t<.35){const a=(1-r.t/.35)*.5;g.fillStyle=`rgba(255,255,255,${a})`;g.beginPath();g.ellipse(r.x*720,r.y*720,22*k,7*k,0,0,7);g.fill()}
+      for(let j=0;j<3;j++){const tt=r.t-j*.3;if(tt<=0)continue;const R=10*k+tt*150*k,a=Math.max(0,1-tt/1.9)*.9;
+        g.strokeStyle=`rgba(255,255,255,${a})`;g.lineWidth=Math.max(.8,3.6*k*(1-tt/2.2));g.beginPath();g.ellipse(r.x*720,r.y*720,R,R*.3,0,0,7);g.stroke();
+        g.strokeStyle=`rgba(120,190,175,${a*.5})`;g.lineWidth=Math.max(.6,2*k*(1-tt/2.2));g.beginPath();g.ellipse(r.x*720,r.y*720+2*k,R*.97,R*.29,0,0,7);g.stroke()}}}
+  return {reset,tick}})();
+document.getElementById('again').addEventListener('click',()=>SUB.reset());
+let last=performance.now();
+function frame(now){const dt=Math.min((now-last)/16.7,3);last=now;SUB.tick(dt);requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
